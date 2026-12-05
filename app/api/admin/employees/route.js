@@ -24,7 +24,11 @@ export async function GET() {
            to_char(date_sortie, 'YYYY-MM-DD') AS date_sortie,
            fonction, matricule,
            to_char(date_naissance, 'YYYY-MM-DD') AS date_naissance,
-           (photo_data IS NOT NULL) AS a_photo
+           (photo_data IS NOT NULL) AS a_photo,
+           coalesce((SELECT array_agg(es.site_id ORDER BY es.site_id) FROM employee_sites es
+                     WHERE es.employee_id = employees.id), '{}') AS site_ids,
+           coalesce((SELECT array_agg(ep.poste_id ORDER BY ep.poste_id) FROM employee_postes ep
+                     WHERE ep.employee_id = employees.id), '{}') AS poste_ids
     FROM employees
     ORDER BY nom, prenom;
   `;

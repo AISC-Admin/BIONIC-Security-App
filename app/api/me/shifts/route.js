@@ -71,6 +71,22 @@ export async function POST(request) {
       );
     }
 
+    // Le salarie ne peut pointer que sur ses sites / postes affectes (s'il
+    // en a ; sinon tous les actifs sont autorises).
+    const { rows: autorise } = await sql`
+      SELECT
+        (NOT EXISTS (SELECT 1 FROM employee_sites WHERE employee_id = ${session.employeeId})
+          OR EXISTS (SELECT 1 FROM employee_sites WHERE employee_id = ${session.employeeId} AND site_id = ${site_id})) AS site_ok,
+        (NOT EXISTS (SELECT 1 FROM employee_postes WHERE employee_id = ${session.employeeId})
+          OR EXISTS (SELECT 1 FROM employee_postes WHERE employee_id = ${session.employeeId} AND poste_id = ${poste_id})) AS poste_ok;
+    `;
+    if (!autorise[0].site_ok || !autorise[0].poste_ok) {
+      return NextResponse.json(
+        { erreur: "Ce site ou ce poste ne vous est pas affecte.", code: 'not_assigned' },
+        { status: 403 }
+      );
+    }
+
     const { rows: posteRows } = await sql`
       SELECT taux_horaire FROM postes WHERE id = ${poste_id} AND actif = true LIMIT 1;
     `;

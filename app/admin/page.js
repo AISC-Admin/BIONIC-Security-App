@@ -236,6 +236,11 @@ export default function AdminPage() {
   const [carteExpirationEdit, setCarteExpirationEdit] = useState({});
   const [carteVerifEdit, setCarteVerifEdit] = useState({});
   const [datesOuverte, setDatesOuverte] = useState(null);
+  // Affectations : sites et postes proposes au salarie lors du pointage.
+  const [affectOuverte, setAffectOuverte] = useState(null);
+  const [affectSites, setAffectSites] = useState([]);
+  const [affectPostes, setAffectPostes] = useState([]);
+  const [affectEnCours, setAffectEnCours] = useState(false);
   const [dateEntreeEdit, setDateEntreeEdit] = useState({});
   const [dateSortieEdit, setDateSortieEdit] = useState({});
 
@@ -420,6 +425,41 @@ export default function AdminPage() {
     if (!iso) return '';
     const [a, m, j] = String(iso).slice(0, 10).split('-');
     return `${j}/${m}/${a}`;
+  }
+
+  // --- Affectations sites / postes ---
+  function ouvrirAffectations(employe) {
+    if (affectOuverte === employe.id) {
+      setAffectOuverte(null);
+      return;
+    }
+    setAffectOuverte(employe.id);
+    setAffectSites((employe.site_ids || []).map(Number));
+    setAffectPostes((employe.poste_ids || []).map(Number));
+  }
+
+  function basculerAffect(setListe, id) {
+    setListe((l) => (l.includes(id) ? l.filter((x) => x !== id) : [...l, id]));
+  }
+
+  async function enregistrerAffectations(id) {
+    setAffectEnCours(true);
+    try {
+      const res = await fetch(`/api/admin/employees/${id}/affectations`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ siteIds: affectSites, posteIds: affectPostes })
+      });
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        window.alert(data.erreur || 'Enregistrement impossible.');
+        return;
+      }
+      setAffectOuverte(null);
+      chargerTout();
+    } finally {
+      setAffectEnCours(false);
+    }
   }
 
   // --- Carte d'agent (badge professionnel) ---
@@ -1188,6 +1228,21 @@ export default function AdminPage() {
                               Sortie {formatDateFr(e.date_sortie)}
                             </span>
                           )}
+                          <span
+                            className="pill pill-info"
+                            style={{ marginLeft: 8 }}
+                            title={[
+                              (e.site_ids || []).length
+                                ? `Sites : ${sites.filter((s) => e.site_ids.includes(s.id)).map((s) => s.nom).join(', ')}`
+                                : 'Tous les sites',
+                              (e.poste_ids || []).length
+                                ? `Postes : ${postes.filter((p) => e.poste_ids.includes(p.id)).map((p) => p.nom).join(', ')}`
+                                : 'Tous les postes'
+                            ].join(' — ')}
+                          >
+                            {(e.site_ids || []).length ? `${e.site_ids.length} site(s)` : 'Tous sites'} ·{' '}
+                            {(e.poste_ids || []).length ? `${e.poste_ids.length} poste(s)` : 'tous postes'}
+                          </span>
                         </div>
                       </div>
                       <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
@@ -1222,6 +1277,9 @@ export default function AdminPage() {
                         <button className="btn btn-secondary btn-sm" onClick={() => ouvrirEditionNom(e)}>
                           {editionOuverte === e.id ? 'Fermer' : 'Corriger le nom'}
                         </button>
+                        <button className="btn btn-secondary btn-sm" onClick={() => ouvrirAffectations(e)}>
+                          {affectOuverte === e.id ? 'Fermer' : 'Sites & postes'}
+                        </button>
                         <button className="btn btn-secondary btn-sm" onClick={() => ouvrirCartePro(e)}>
                           {carteOuverte === e.id ? 'Fermer' : 'Carte pro CNAPS'}
                         </button>
@@ -1239,6 +1297,71 @@ export default function AdminPage() {
                         </button>
                       </div>
                     </div>
+                    {affectOuverte === e.id && (
+                      <div className="entry" style={{ marginBottom: 10 }}>
+                        <div style={{ fontWeight: 600, marginBottom: 4 }}>
+                          Sites et postes affectes a {e.prenom ? `${e.prenom} ${e.nom}` : e.nom}
+                        </div>
+                        <div className="small muted" style={{ marginBottom: 12 }}>
+                          Lors du pointage, le salarie ne pourra choisir que les sites et postes coches. Si aucune case
+                          n&apos;est cochee dans une liste, tous les sites (ou postes) actifs lui restent proposes.
+                        </div>
+                        <div className="row">
+                          <div className="field">
+                            <label>Sites ({affectSites.length ? `${affectSites.length} coche(s)` : 'tous'})</label>
+                            <div className="affect-liste">
+                              {sites.filter((s) => s.actif || affectSites.includes(s.id)).length === 0 && (
+                                <div className="small muted">Aucun site : creez-en dans l&apos;onglet Sites.</div>
+                              )}
+                              {sites
+                                .filter((s) => s.actif || affectSites.includes(s.id))
+                                .map((s) => (
+                                  <label className="bs-check" key={s.id}>
+                                    <input
+                                      type="checkbox"
+                                      checked={affectSites.includes(s.id)}
+                                      onChange={() => basculerAffect(setAffectSites, s.id)}
+                                    />
+                                    {s.nom}
+                                  </label>
+                                ))}
+                            </div>
+                          </div>
+                          <div className="field">
+                            <label>Postes ({affectPostes.length ? `${affectPostes.length} coche(s)` : 'tous'})</label>
+                            <div className="affect-liste">
+                              {postes.filter((p) => p.actif || affectPostes.includes(p.id)).length === 0 && (
+                                <div className="small muted">Aucun poste : creez-en dans l&apos;onglet Postes.</div>
+                              )}
+                              {postes
+                                .filter((p) => p.actif || affectPostes.includes(p.id))
+                                .map((p) => (
+                                  <label className="bs-check" key={p.id}>
+                                    <input
+                                      type="checkbox"
+                                      checked={affectPostes.includes(p.id)}
+                                      onChange={() => basculerAffect(setAffectPostes, p.id)}
+                                    />
+                                    {p.nom}
+                                  </label>
+                                ))}
+                            </div>
+                          </div>
+                        </div>
+                        <div style={{ display: 'flex', gap: 8 }}>
+                          <button
+                            className="btn btn-primary btn-sm"
+                            disabled={affectEnCours}
+                            onClick={() => enregistrerAffectations(e.id)}
+                          >
+                            {affectEnCours ? 'Enregistrement...' : 'Enregistrer'}
+                          </button>
+                          <button className="btn btn-ghost btn-sm" onClick={() => setAffectOuverte(null)}>
+                            Annuler
+                          </button>
+                        </div>
+                      </div>
+                    )}
                     {editionOuverte === e.id && (
                       <div className="entry" style={{ marginBottom: 10 }}>
                         <div className="row">
