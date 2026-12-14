@@ -4,6 +4,7 @@ import { useEffect, useState, useCallback } from 'react';
 import { Brand } from '../components/Brand';
 import { CarteAgent } from '../components/CarteAgent';
 import { BaseSalaries } from '../components/BaseSalaries';
+import { DocumentsRH } from '../components/DocumentsRH';
 import BaseClients from '../components/BaseClients';
 import Facturation from '../components/Facturation';
 import { PlanningSite } from '../components/PlanningSite';
@@ -238,6 +239,8 @@ export default function AdminPage() {
   const [datesOuverte, setDatesOuverte] = useState(null);
   // Affectations : sites et postes proposes au salarie lors du pointage.
   const [affectOuverte, setAffectOuverte] = useState(null);
+  // Panneau "Documents" (fiches de paie, contrat...) ouvert pour ce salarie.
+  const [docsOuvert, setDocsOuvert] = useState(null);
   const [affectSites, setAffectSites] = useState([]);
   const [affectPostes, setAffectPostes] = useState([]);
   const [affectEnCours, setAffectEnCours] = useState(false);
@@ -1282,6 +1285,12 @@ export default function AdminPage() {
                         <button className="btn btn-secondary btn-sm" onClick={() => ouvrirEditionNom(e)}>
                           {editionOuverte === e.id ? 'Fermer' : 'Corriger le nom'}
                         </button>
+                        <button
+                          className="btn btn-secondary btn-sm"
+                          onClick={() => setDocsOuvert((d) => (d === e.id ? null : e.id))}
+                        >
+                          {docsOuvert === e.id ? 'Fermer' : 'Documents'}
+                        </button>
                         <button className="btn btn-secondary btn-sm" onClick={() => ouvrirAffectations(e)}>
                           {affectOuverte === e.id ? 'Fermer' : 'Sites & postes'}
                         </button>
@@ -1302,6 +1311,9 @@ export default function AdminPage() {
                         </button>
                       </div>
                     </div>
+                    {docsOuvert === e.id && (
+                      <DocumentsRH employeeId={e.id} nom={e.prenom ? `${e.prenom} ${e.nom}` : e.nom} />
+                    )}
                     {affectOuverte === e.id && (
                       <div className="entry" style={{ marginBottom: 10 }}>
                         <div style={{ fontWeight: 600, marginBottom: 4 }}>

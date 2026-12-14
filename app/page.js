@@ -78,6 +78,7 @@ export default function EmployeePage() {
   const [gains, setGains] = useState(null);
   const [vacations, setVacations] = useState([]);
   const [planning, setPlanning] = useState([]);
+  const [mesDocuments, setMesDocuments] = useState([]);
   const [planPoste, setPlanPoste] = useState({}); // poste choisi pour un creneau sans poste
   const [planEnCours, setPlanEnCours] = useState(null);
   const [planErreur, setPlanErreur] = useState(null);
@@ -146,6 +147,11 @@ export default function EmployeePage() {
     if (rVac.ok) setVacations((await rVac.json()).vacations);
     if (rOpt.ok) setOptions(await rOpt.json());
     if (rPlanning.ok) setPlanning((await rPlanning.json()).planning);
+    // Documents administratifs (fiches de paie, contrat...) : independants du mois.
+    fetch('/api/me/documents')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => d && setMesDocuments(d.documents || []))
+      .catch(() => {});
   }, []);
 
   useEffect(() => {
@@ -407,6 +413,31 @@ export default function EmployeePage() {
                       </button>
                     </div>
                   ) : null}
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+
+        <div className="card">
+          <div className="card-title">{t('docsTitle')}</div>
+          {mesDocuments.length === 0 ? (
+            <div className="empty-state">{t('docsEmpty')}</div>
+          ) : (
+            <div className="list">
+              {mesDocuments.map((d) => (
+                <div className="list-row" key={d.id}>
+                  <div className="list-row-main">
+                    <div className="list-row-title">
+                      {d.type}
+                      {d.periode &&
+                        ` · ${new Date(`${d.periode}-01T00:00:00`).toLocaleDateString(locale, { month: 'long', year: 'numeric' })}`}
+                    </div>
+                    <div className="list-row-sub">{d.nom}</div>
+                  </div>
+                  <a className="btn btn-secondary btn-sm" href={`/api/me/documents/${d.id}`} target="_blank" rel="noreferrer">
+                    {t('docsOpen')}
+                  </a>
                 </div>
               ))}
             </div>

@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { upload } from '@vercel/blob/client';
+import { DocumentsRH } from './DocumentsRH';
 
 // Onglet "Base salaries" de l'espace responsable : vivier de profils
 // (photo, CV, passeport, IBAN, coordonnees, mensurations, disponibilites saisonnieres),
@@ -157,6 +158,7 @@ export function BaseSalaries({ postes = [], onEmbauche }) {
   const [embauche, setEmbauche] = useState(null); // { id, code, dateEntree, taux }
   const [embaucheEnCours, setEmbaucheEnCours] = useState(false);
   const [embaucheErreur, setEmbaucheErreur] = useState('');
+  const [docsOuvert, setDocsOuvert] = useState(null); // fiche dont le panneau Documents est ouvert
   const inputPhoto = useRef(null);
   const inputsDocs = useRef({});
 
@@ -793,6 +795,12 @@ export function BaseSalaries({ postes = [], onEmbauche }) {
                         Passer en salarie
                       </button>
                     )}
+                    <button
+                      className="btn btn-secondary btn-sm"
+                      onClick={() => setDocsOuvert((d) => (d === p.id ? null : p.id))}
+                    >
+                      {docsOuvert === p.id ? 'Fermer' : 'Documents'}
+                    </button>
                     <button className="btn btn-ghost btn-sm" onClick={() => ouvrirEdition(p)}>
                       Modifier
                     </button>
@@ -801,6 +809,9 @@ export function BaseSalaries({ postes = [], onEmbauche }) {
                     </button>
                   </div>
                 </div>
+                {docsOuvert === p.id && (
+                  <DocumentsRH profilId={p.id} employeeId={p.employee_id || null} nom={libelle} />
+                )}
                 {embauche?.id === p.id && (
                   <div className="bs-embauche">
                     <div style={{ fontWeight: 600, marginBottom: 4 }}>Passer {libelle} en salarie effectif</div>

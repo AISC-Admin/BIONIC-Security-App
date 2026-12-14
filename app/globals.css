@@ -355,6 +355,7 @@ label {
 input[type='text'],
 input[type='password'],
 input[type='date'],
+input[type='month'],
 input[type='time'],
 input[type='number'],
 select {
@@ -1533,4 +1534,19 @@ textarea:focus {
   font-weight: 500;
   color: var(--text);
   margin: 0;
+}
+
+/* --- Documents administratifs RH --- */
+
+.docs-rh {
+  border: 1px solid var(--border);
+  border-left: 4px solid var(--blue-500);
+  background: var(--surface-2);
+  border-radius: var(--radius);
+  padding: 14px 16px;
+  margin: 0 0 14px;
+}
+
+.docs-rh table {
+  min-width: 560px;
 }
