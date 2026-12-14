@@ -513,6 +513,37 @@ select:focus {
 .list {
   display: flex;
   flex-direction: column;
+  /* Listes longues (vacations, salaries, planning...) : barre de
+     defilement laterale au lieu d'une page interminable. */
+  max-height: 640px;
+  overflow-y: auto;
+  padding-right: 6px;
+}
+
+/* Une liste dans une liste (ex. planning groupe par salarie) ne defile pas
+   elle-meme : seule la liste exterieure a sa barre. */
+.list .list {
+  max-height: none;
+  overflow: visible;
+  padding-right: 0;
+}
+
+.table-wrap::-webkit-scrollbar,
+.list::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+.table-wrap::-webkit-scrollbar-thumb,
+.list::-webkit-scrollbar-thumb {
+  background: var(--border);
+  border-radius: 6px;
+  border: 2px solid var(--surface);
+}
+
+.table-wrap::-webkit-scrollbar-thumb:hover,
+.list::-webkit-scrollbar-thumb:hover {
+  background: var(--text-faint);
 }
 
 .list-row {
@@ -693,9 +724,18 @@ select:focus {
 /* --- Table (admin) --- */
 
 .table-wrap {
-  overflow-x: auto;
+  overflow: auto;
+  /* Au-dela d'une quinzaine de lignes, le tableau defile verticalement
+     dans son cadre (en-tete fige) au lieu d'allonger toute la page. */
+  max-height: 560px;
   border: 1px solid var(--border);
   border-radius: var(--radius);
+}
+
+.table-wrap thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
 }
 
 table {

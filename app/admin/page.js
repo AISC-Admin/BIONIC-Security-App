@@ -1071,13 +1071,18 @@ export default function AdminPage() {
                       </div>
                       <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
                         <div className="list-row-amount">{formatEuros(v.montant)}</div>
+                        {v.modifie_par_manager && (
+                          <span className="pill pill-info" title="Horaires corriges par le responsable">
+                            Modifiee
+                          </span>
+                        )}
                         <span
-                          className={`pill ${v.modifie_par_manager ? 'pill-danger' : v.valide ? 'pill-success' : 'pill-warning'}`}
+                          className={`pill ${v.valide ? 'pill-success' : 'pill-warning'}`}
                           style={{ cursor: 'pointer' }}
                           onClick={() => toggleValide(v.id, !v.valide)}
                           title="Cliquer pour changer le statut de validation"
                         >
-                          {v.modifie_par_manager ? 'Modifie' : v.valide ? 'Validee' : 'En attente'}
+                          {v.valide ? 'Validee' : 'En attente'}
                         </span>
                         <button
                           className="btn btn-ghost btn-sm"

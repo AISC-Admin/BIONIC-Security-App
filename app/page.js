@@ -543,13 +543,14 @@ export default function EmployeePage() {
                     <div className="list-row-sub">
                       {v.poste} &middot; {v.heure_debut}&ndash;{v.heure_fin} &middot;{' '}
                       {Number(v.duree_heures).toFixed(2)} h
-                      {v.modifie_par_manager ? (
-                        <span className="pill pill-danger" style={{ marginLeft: 8 }}>
+                      {v.modifie_par_manager && (
+                        <span className="pill pill-info" style={{ marginLeft: 8 }}>
                           {t('modifiedByManager')}
                         </span>
-                      ) : (
-                        v.valide && <span className="pill pill-success" style={{ marginLeft: 8 }}>{t('validated')}</span>
                       )}
+                      <span className={`pill ${v.valide ? 'pill-success' : 'pill-warning'}`} style={{ marginLeft: 8 }}>
+                        {v.valide ? t('validated') : t('pendingValidation')}
+                      </span>
                     </div>
                   </div>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>

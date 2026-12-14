@@ -32,6 +32,25 @@ export default function Facturation({ mois, libelleMois }) {
   const [edition, setEdition] = useState(null); // `${site_id}_${poste_id}`
   const [saisie, setSaisie] = useState({});
   const [nouvelleSociete, setNouvelleSociete] = useState('');
+  const [validationEnCours, setValidationEnCours] = useState(null); // id ou 'tout'
+
+  // Valide une ou plusieurs vacations en attente directement depuis la
+  // facturation, puis recalcule le mois.
+  async function validerVacations(ids, cle) {
+    setValidationEnCours(cle);
+    try {
+      for (const id of ids) {
+        await fetch(`/api/admin/shifts/${id}`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ valide: true })
+        });
+      }
+      await charger();
+    } finally {
+      setValidationEnCours(null);
+    }
+  }
 
   const charger = useCallback(async () => {
     setChargement(true);
@@ -178,8 +197,76 @@ export default function Facturation({ mois, libelleMois }) {
 
           {data.enAttente?.nb > 0 && (
             <div className="alert" style={{ background: 'var(--warning-bg)', color: 'var(--warning)' }}>
-              {data.enAttente.nb} vacation(s) ({formatHeures(data.enAttente.heures)}) de ce mois ne sont pas encore validees : elles
-              ne sont pas comptees ici tant que le manager ne les a pas validees.
+              <div className="flex-between" style={{ flexWrap: 'wrap', gap: 8, marginBottom: 8 }}>
+                <div>
+                  <strong>
+                    {data.enAttente.nb} vacation(s) non validee(s) ({formatHeures(data.enAttente.heures)})
+                  </strong>{' '}
+                  : elles ne sont pas comptees dans la facturation tant qu&apos;elles ne sont pas validees.
+                </div>
+                {(data.enAttente.detail || []).length > 1 && (
+                  <button
+                    className="btn btn-secondary btn-sm"
+                    disabled={validationEnCours !== null}
+                    onClick={() => {
+                      if (window.confirm(`Valider les ${data.enAttente.detail.length} vacations en attente de ce mois ?`)) {
+                        validerVacations(data.enAttente.detail.map((v) => v.id), 'tout');
+                      }
+                    }}
+                  >
+                    {validationEnCours === 'tout' ? 'Validation...' : 'Tout valider'}
+                  </button>
+                )}
+              </div>
+              <div className="table-wrap" style={{ maxHeight: 320, background: 'var(--surface)' }}>
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Date</th>
+                      <th>Agent</th>
+                      <th>Client / site</th>
+                      <th>Poste</th>
+                      <th>Horaires</th>
+                      <th>Heures</th>
+                      <th></th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {(data.enAttente.detail || []).map((v) => (
+                      <tr key={v.id} style={{ color: 'var(--text)' }}>
+                        <td>
+                          {new Date(`${v.shift_date}T00:00:00`).toLocaleDateString('fr-FR', {
+                            weekday: 'short',
+                            day: '2-digit',
+                            month: '2-digit'
+                          })}
+                        </td>
+                        <td>{v.prenom ? `${v.prenom} ${v.nom}` : v.nom}</td>
+                        <td>{v.client ? `${v.client} · ${v.site}` : v.site}</td>
+                        <td>{v.poste}</td>
+                        <td>
+                          {v.heure_debut}&ndash;{v.heure_fin}
+                          {v.modifie_par_manager && (
+                            <span className="pill pill-info" style={{ marginLeft: 6 }}>
+                              Modifiee
+                            </span>
+                          )}
+                        </td>
+                        <td>{formatHeures(v.heures)}</td>
+                        <td style={{ textAlign: 'right' }}>
+                          <button
+                            className="btn btn-secondary btn-sm"
+                            disabled={validationEnCours !== null}
+                            onClick={() => validerVacations([v.id], v.id)}
+                          >
+                            {validationEnCours === v.id ? '...' : 'Valider'}
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             </div>
           )}
           {data.total.tarifsManquants > 0 && (
