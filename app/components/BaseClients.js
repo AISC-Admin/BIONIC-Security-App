@@ -178,6 +178,24 @@ export default function BaseClients({ postes = [], onSitesModifies }) {
     return m;
   }, [tarifs]);
 
+  const modesParCle = useMemo(() => {
+    const m = new Map();
+    for (const t of tarifs) m.set(`${t.site_id}_${t.poste_id}`, t.mode || 'heure');
+    return m;
+  }, [tarifs]);
+
+  // Change l'unite d'un tarif deja saisi : a l'heure ou a la vacation.
+  async function changerModeTarif(siteId, posteId, mode) {
+    const res = await fetch('/api/admin/clients/tarifs', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ site_id: siteId, poste_id: posteId, mode })
+    });
+    if (res.ok) {
+      setTarifs((liste) => liste.map((t) => (t.site_id === siteId && t.poste_id === posteId ? { ...t, mode } : t)));
+    }
+  }
+
   async function enregistrerTarif(siteId, posteId, valeur) {
     const actuel = tarifsParCle.get(`${siteId}_${posteId}`);
     const propre = String(valeur).trim().replace(',', '.');
@@ -195,7 +213,7 @@ export default function BaseClients({ postes = [], onSitesModifies }) {
     }
     setTarifs((liste) => {
       const autres = liste.filter((t) => !(t.site_id === siteId && t.poste_id === posteId));
-      return data.taux === null ? autres : [...autres, { site_id: siteId, poste_id: posteId, taux: data.taux }];
+      return data.taux === null ? autres : [...autres, { site_id: siteId, poste_id: posteId, taux: data.taux, mode: data.mode || 'heure' }];
     });
   }
 
@@ -424,6 +442,8 @@ export default function BaseClients({ postes = [], onSitesModifies }) {
                       clients={clients}
                       postes={postesActifs}
                       tarifsParCle={tarifsParCle}
+                      modesParCle={modesParCle}
+                      onModeTarif={changerModeTarif}
                       docs={docs}
                       onRattacher={(siteId, r) => rattacherSite(c, siteId, r)}
                       onTarif={enregistrerTarif}
@@ -441,7 +461,7 @@ export default function BaseClients({ postes = [], onSitesModifies }) {
   );
 }
 
-function DetailClient({ client, sitesClient, tousSites, clients, postes, tarifsParCle, docs, onRattacher, onTarif, onDocsModifies, onErreur }) {
+function DetailClient({ client, sitesClient, tousSites, clients, postes, tarifsParCle, modesParCle, onModeTarif, docs, onRattacher, onTarif, onDocsModifies, onErreur }) {
   const [siteAjout, setSiteAjout] = useState('');
   const [typeDoc, setTypeDoc] = useState(TYPES_DOCUMENTS[0]);
   const [expiration, setExpiration] = useState('');
@@ -543,7 +563,7 @@ function DetailClient({ client, sitesClient, tousSites, clients, postes, tarifsP
       </div>
 
       <div style={styles.bloc}>
-        <div style={styles.sousTitre}>Taux horaires de facturation HT (par poste et par site)</div>
+        <div style={styles.sousTitre}>Tarifs de facturation HT (par poste et par site, a l&apos;heure ou a la vacation)</div>
         {sitesClient.length === 0 ? (
           <div className="muted small">Rattachez d&apos;abord un site pour saisir ses tarifs.</div>
         ) : postes.length === 0 ? (
@@ -579,7 +599,16 @@ function DetailClient({ client, sitesClient, tousSites, clients, postes, tarifsP
                             onBlur={(e) => onTarif(s.id, p.id, e.target.value)}
                             onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
                           />{' '}
-                          <span className="muted small">€/h</span>
+                          <select
+                            value={modesParCle?.get(`${s.id}_${p.id}`) || 'heure'}
+                            disabled={v === undefined}
+                            title={v === undefined ? "Saisissez d'abord un tarif" : 'Unite du tarif'}
+                            onChange={(e) => onModeTarif(s.id, p.id, e.target.value)}
+                            style={{ width: 'auto', padding: '4px 24px 4px 6px', fontSize: 12, display: 'inline-block' }}
+                          >
+                            <option value="heure">€/h</option>
+                            <option value="vacation">€/vacation</option>
+                          </select>
                         </td>
                       );
                     })}
@@ -590,7 +619,7 @@ function DetailClient({ client, sitesClient, tousSites, clients, postes, tarifsP
           </div>
         )}
         <div className="muted small" style={{ marginTop: 6 }}>
-          Saisissez le taux puis quittez la case (ou Entree) : il est enregistre automatiquement. Videz la case pour retirer le tarif.
+          Saisissez le tarif puis quittez la case (ou Entree) : il est enregistre automatiquement. Choisissez €/vacation pour une facturation speciale au forfait par vacation. Videz la case pour retirer le tarif.
         </div>
       </div>
 

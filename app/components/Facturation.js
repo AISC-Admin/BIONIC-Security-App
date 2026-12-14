@@ -72,12 +72,15 @@ export default function Facturation({ mois, libelleMois }) {
   const societes = data?.societes || [];
   const couleur = (id) => COULEURS[Math.max(0, societes.findIndex((x) => x.id === id)) % COULEURS.length];
 
-  async function saisirTarif(site, ligne, valeur) {
+  // Edition manuelle d'un tarif (facturation speciale) : montant + unite.
+  const [tarifEdit, setTarifEdit] = useState(null); // { cle, taux, mode }
+
+  async function saisirTarif(site, ligne, valeur, mode) {
     if (String(valeur).trim() === '') return;
     const res = await fetch('/api/admin/clients/tarifs', {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ site_id: site.site_id, poste_id: ligne.poste_id, taux: valeur })
+      body: JSON.stringify({ site_id: site.site_id, poste_id: ligne.poste_id, taux: valeur, mode: mode || undefined })
     });
     if (!res.ok) {
       const d = await res.json().catch(() => ({}));
@@ -323,17 +326,62 @@ export default function Facturation({ mois, libelleMois }) {
                               <td style={{ textAlign: 'right' }}>{l.nb_vacations}</td>
                               <td style={{ textAlign: 'right' }}>{formatHeures(l.heures)}</td>
                               <td style={{ textAlign: 'right' }}>
-                                {l.tarif !== null ? (
-                                  `${formatEuros(l.tarif)}/h`
+                                {tarifEdit?.cle === cle || l.tarif === null ? (
+                                  <div style={{ display: 'flex', gap: 4, justifyContent: 'flex-end', alignItems: 'center' }}>
+                                    <input
+                                      type="text"
+                                      inputMode="decimal"
+                                      placeholder="Tarif"
+                                      autoFocus={tarifEdit?.cle === cle}
+                                      value={tarifEdit?.cle === cle ? tarifEdit.taux : ''}
+                                      onChange={(e) =>
+                                        setTarifEdit((t) => ({ cle, mode: t?.cle === cle ? t.mode : 'heure', taux: e.target.value }))
+                                      }
+                                      style={{
+                                        width: 80,
+                                        padding: '5px 8px',
+                                        textAlign: 'right',
+                                        borderColor: l.tarif === null ? 'var(--danger)' : undefined
+                                      }}
+                                    />
+                                    <select
+                                      value={tarifEdit?.cle === cle ? tarifEdit.mode : l.mode || 'heure'}
+                                      onChange={(e) =>
+                                        setTarifEdit((t) => ({
+                                          cle,
+                                          taux: t?.cle === cle ? t.taux : l.tarif !== null ? String(l.tarif) : '',
+                                          mode: e.target.value
+                                        }))
+                                      }
+                                      style={{ width: 'auto', padding: '5px 26px 5px 8px', fontSize: 13 }}
+                                    >
+                                      <option value="heure">€/h</option>
+                                      <option value="vacation">€/vacation</option>
+                                    </select>
+                                    <button
+                                      className="btn btn-primary btn-sm"
+                                      disabled={!(tarifEdit?.cle === cle && String(tarifEdit.taux).trim())}
+                                      onClick={async () => {
+                                        await saisirTarif(s, l, tarifEdit.taux, tarifEdit.mode);
+                                        setTarifEdit(null);
+                                      }}
+                                    >
+                                      OK
+                                    </button>
+                                    {l.tarif !== null && (
+                                      <button className="btn btn-ghost btn-sm" onClick={() => setTarifEdit(null)}>
+                                        &times;
+                                      </button>
+                                    )}
+                                  </div>
                                 ) : (
-                                  <input
-                                    type="text"
-                                    inputMode="decimal"
-                                    placeholder="Tarif €/h"
-                                    style={{ width: 100, padding: '5px 8px', textAlign: 'right', borderColor: 'var(--danger)' }}
-                                    onBlur={(e) => saisirTarif(s, l, e.target.value)}
-                                    onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
-                                  />
+                                  <span
+                                    style={{ cursor: 'pointer', borderBottom: '1px dashed var(--text-faint)' }}
+                                    title="Cliquer pour modifier le tarif (a l'heure ou a la vacation)"
+                                    onClick={() => setTarifEdit({ cle, taux: String(l.tarif), mode: l.mode || 'heure' })}
+                                  >
+                                    {formatEuros(l.tarif)}/{l.mode === 'vacation' ? 'vacation' : 'h'}
+                                  </span>
                                 )}
                               </td>
                               <td style={{ textAlign: 'right', fontWeight: 600 }}>

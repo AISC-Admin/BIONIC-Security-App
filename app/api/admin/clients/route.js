@@ -15,7 +15,7 @@ export async function GET() {
       SELECT id, client_id, type, nom, url, to_char(date_expiration, 'YYYY-MM-DD') AS date_expiration, created_at
       FROM client_documents ORDER BY created_at DESC;
     `,
-    sql`SELECT site_id, poste_id, taux::float AS taux FROM tarifs_facturation;`,
+    sql`SELECT site_id, poste_id, taux::float AS taux, coalesce(mode, 'heure') AS mode FROM tarifs_facturation;`,
     sql`SELECT id, nom, actif FROM societes_facturation ORDER BY ordre, id;`
   ]);
   return NextResponse.json({ clients, sites, documents, tarifs, societes });

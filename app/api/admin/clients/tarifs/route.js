@@ -9,9 +9,15 @@ export async function PUT(request) {
   const session = await requireAdminSession();
   if (!session) return NextResponse.json({ erreur: 'Acces refuse.' }, { status: 403 });
   await ensureClientsSchema();
-  const { site_id, poste_id, taux } = await request.json();
+  const { site_id, poste_id, taux, mode } = await request.json();
+  const modePropre = mode === 'vacation' ? 'vacation' : mode === 'heure' ? 'heure' : null;
   if (!site_id || !poste_id) return NextResponse.json({ erreur: 'Site et poste requis.' }, { status: 400 });
 
+  // Changement du mode seul (taux deja saisi) : { site_id, poste_id, mode }.
+  if (taux === undefined && modePropre) {
+    await sql`UPDATE tarifs_facturation SET mode = ${modePropre}, updated_at = now() WHERE site_id = ${site_id} AND poste_id = ${poste_id};`;
+    return NextResponse.json({ ok: true, mode: modePropre });
+  }
   if (taux === null || taux === undefined || String(taux).trim() === '') {
     await sql`DELETE FROM tarifs_facturation WHERE site_id = ${site_id} AND poste_id = ${poste_id};`;
     return NextResponse.json({ ok: true, taux: null });
@@ -21,9 +27,13 @@ export async function PUT(request) {
     return NextResponse.json({ erreur: 'Le taux doit etre un nombre positif.' }, { status: 400 });
   }
   await sql`
-    INSERT INTO tarifs_facturation (site_id, poste_id, taux)
-    VALUES (${site_id}, ${poste_id}, ${valeur})
-    ON CONFLICT (site_id, poste_id) DO UPDATE SET taux = EXCLUDED.taux, updated_at = now();
+    INSERT INTO tarifs_facturation (site_id, poste_id, taux, mode)
+    VALUES (${site_id}, ${poste_id}, ${valeur}, ${modePropre || 'heure'})
+    ON CONFLICT (site_id, poste_id) DO UPDATE
+      SET taux = EXCLUDED.taux,
+          mode = coalesce(${modePropre}, tarifs_facturation.mode),
+          updated_at = now();
   `;
-  return NextResponse.json({ ok: true, taux: valeur });
+  const { rows } = await sql`SELECT mode FROM tarifs_facturation WHERE site_id = ${site_id} AND poste_id = ${poste_id};`;
+  return NextResponse.json({ ok: true, taux: valeur, mode: rows[0]?.mode || 'heure' });
 }
